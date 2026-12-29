@@ -1,0 +1,11 @@
+entity,metric,period,value,unit,cell_ref
+NBIS,Equity_Value,Current,46.8,USD_B,Valuation!B4
+NBIS,Share_Price,Current,172.0,USD,Valuation!B5
+NBIS,Debt,Current,8.5,USD_B,BalanceSheet!C14
+NBIS,Cash,Current,8.0,USD_B,BalanceSheet!C4
+NBIS,Enterprise_Value,Current,47.3,USD_B,Valuation!B8
+NBIS,EV_EBITDA,NTM,22.5,MULTIPLE,Comps!D4
+NBIS,EV_Revenue,NTM,11.8,MULTIPLE,Comps!E4
+NBIS,Peer_EV_EBITDA_Low,NTM,32.0,MULTIPLE,Comps!D10
+NBIS,Peer_EV_EBITDA_High,NTM,38.0,MULTIPLE,Comps!D11
+NBIS,PUE,Current,1.15,RATIO,Ops!B3
