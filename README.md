@@ -1,48 +1,40 @@
 # memo-audit
 
-A lightweight Python tool that pairs LLM claim extraction (Gemini API) with deterministic rule-based verification to catch math errors, internal contradictions, and valuation period mismatches in financial memos.
+I made this tool after constructing a pitch on Nebius Group(NBIS) and realizing how easy it is to
+drop a unit or misquote a cell when moving numbers from a model into prose. Rather than asking an
+LLM to check math, it utilizes Python architecture to reconcile claims directly against a CSV export
+and return the exact reference to the problematic cell when something is incorrect.
 
-## How It Works
-`raw memo text` → `extractor.py` (Gemini `gemini-3.5-flash-lite` structured JSON) → `schema.py` (`Claim` dataclasses) → `checks.py` (deterministic audit rules) → `FAIL` / `PASS` findings
+## Run It
 
-### Current Audit Rules (`checks.py`)
-1. **`INTERNAL_CONSISTENCY`**: Flags when the same entity, metric, and period carry conflicting values across sections (automatically normalizes `USD_B` to `USD_M`).
-2. **`EBITDA_IDENTITY`**: Verifies that `Revenue × EBITDA_Margin` matches stated `EBITDA` within a 2% tolerance.
-3. **`MULTIPLE_PERIOD_MISMATCH`**: Flags mixed valuation periods (e.g., comparing `NTM` target multiples against `LTM` peer comps).
+python3 reconcile_demo.py
+python3 reconcile_demo.py --json
+pytest -v
 
-## Setup
-```bash
-pip3 install google-genai pydantic
-export GEMINI_API_KEY="your-key-from-aistudio.google.com"
-```
+## What It Checks
 
-## Quickstart
-```bash
-python3 main.py
-```
+- **VALUE_MISMATCH**: memo number differs from the CSV cell beyond tolerance (returns `cell_ref`)
+- **UNIT_ERROR**: 10x / 100x / 1000x slip (e.g., `$47.3M` vs `$47.3B`)
+- **SIGN_ERROR**: same magnitude, flipped sign (e.g., `$50M` vs `-$50M`)
+- **UNGROUNDED_CLAIM**: claim in the memo has no matching row in the model CSV
+- **INTERNAL_CONSISTENCY**: conflicting values for the same metric across memo sections
+- **EBITDA_IDENTITY**: `Revenue * EBITDA_Margin` does not match stated `EBITDA`
+- **MULTIPLE_PERIOD_MISMATCH**: mixing `NTM` target multiples with `LTM` peer comps
 
-### Example Output
-```text
-Extracting claims...
-Extracted 5 claims:
+## Known Limitations
 
-  - [summary] NBIS | Revenue (FY2025): 120.0 USD_M
-  - [summary] NBIS | EBITDA (FY2025): 30.0 USD_M
-  - [summary] NBIS | EBITDA_Margin (FY2025): 20.0 PCT
-  - [table] NBIS | Revenue (FY2025): 1.2 USD_B
-  - [comps] NBIS | EV_Revenue (NTM): 11.8 MULTIPLE
+- **No Synonym Mapping**: If a memo says "Adj. EBITDA" and the CSV says "EBITDA", it gets flagged
+  as an ungrounded claim
+- **Rigidity**: Only reads flat CSV right now, cannot perform in live multi-tab environments
+- **Verification issue**: Live text mode(main.py) relies on extractor to pull claims out first.
+  If the parser missed something in prose, the checks never see it.
 
-Running deterministic checks...
+## Files
 
-Found 3 issue(s):
-  [FAIL] INTERNAL_CONSISTENCY: NBIS Revenue (FY2025) mismatch: 120.0 USD_M in 'summary' vs 1.2 USD_B in 'table'.
-  [FAIL] EBITDA_IDENTITY: NBIS (FY2025): Implied EBITDA (24.0M) does not match stated EBITDA (30.0M).
-  [FAIL] MULTIPLE_PERIOD_MISMATCH: Mixed valuation periods detected across comps -> ...
-```
-
-## Project Structure
-- `schema.py` — `Claim` dataclass definition
-- `extractor.py` — Gemini-powered raw-text-to-`Claim` parser
-- `checks.py` — Deterministic audit rules
-- `main.py` — End-to-end CLI entrypoint
-- `demo.py` — Hardcoded v0.1 demo without API calls
+- `schema.py` — `Claim` dataclass (`source`, `cell_ref`)
+- `ground_truth.py` — loads source-of-truth CSV rows
+- `checks.py` — deterministic reconciliation and math checks
+- `reconcile_demo.py` — NBIS demo runner (CLI + `--json`)
+- `test_model.csv` — sample NBIS model fixture
+- `test_checks.py` — `pytest` suite
+- `extractor.py` / `main.py` — optional Gemini API extraction pipeline
